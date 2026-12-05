@@ -1,3 +1,4 @@
+
 from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, String, UniqueConstraint
@@ -13,19 +14,36 @@ if TYPE_CHECKING:
 
 class Tag(Base):
     __tablename__ = "tags"
+
     __table_args__ = (
         UniqueConstraint("user_id", "name", name="uq_tags_user_name"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50))
+
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
     )
 
     user: Mapped["User"] = relationship(back_populates="tags")
+
+    # Internal relationship used to manage note-tag associations.
+    all_notes: Mapped[list["Note"]] = relationship(
+        secondary=note_tags,
+        back_populates="tags",
+    )
+
+    # Public relationship exposes only active notes.
     notes: Mapped[list["Note"]] = relationship(
-        secondary=note_tags, back_populates="tags"
+        secondary=note_tags,
+        primaryjoin="Tag.id == note_tags.c.tag_id",
+        secondaryjoin=(
+            "and_(Note.id == note_tags.c.note_id, "
+            "Note.deleted_at.is_(None))"
+        ),
+        viewonly=True,
     )
 
     def __repr__(self) -> str:

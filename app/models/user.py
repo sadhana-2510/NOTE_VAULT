@@ -1,3 +1,4 @@
+
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -22,11 +23,21 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     bio: Mapped[str | None] = mapped_column(String(255))
 
-    notes: Mapped[list["Note"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
+    # Internal relationship used for note ownership and cascading deletes.
+    all_notes: Mapped[list["Note"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
+
+    # Public relationship exposes only active notes.
+    notes: Mapped[list["Note"]] = relationship(
+        primaryjoin="and_(User.id == Note.user_id, Note.deleted_at.is_(None))",
+        viewonly=True,
+    )
+
     tags: Mapped[list["Tag"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:
